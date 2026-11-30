@@ -78,6 +78,8 @@ namespace WID
                     gvNotebooks.Items.Add(data.notebook);
                 }
             }
+            if (notes.Path != ApplicationData.Current.LocalFolder.Path)
+                tbCurrentFolder.Text = notes.Name;
         }
 
         private void ResizeMenuElements(object sender, SizeChangedEventArgs e)

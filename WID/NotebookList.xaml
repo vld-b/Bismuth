@@ -22,6 +22,14 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <TextBlock
+            x:Name="tbCurrentFolder"
+            VerticalAlignment="Top"
+            HorizontalAlignment="Center"
+            FontSize="18"
+            FontWeight="Medium"
+            />
+
         <StackPanel
             Height="36"
             Orientation="Horizontal"
