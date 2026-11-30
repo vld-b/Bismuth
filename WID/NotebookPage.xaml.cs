@@ -96,8 +96,11 @@ namespace WID
             {
                 if (_templateCanvas != value)
                 {
-                    if (this.Children[0] is CanvasControl)
+                    if (this.Children[0] is CanvasControl cc)
+                    {
+                        cc.RemoveFromVisualTree();
                         this.Children.RemoveAt(0);
+                    }
                     _templateCanvas = value;
                     if (_templateCanvas != null)
                         this.Children.Insert(0, _templateCanvas);
@@ -115,8 +118,11 @@ namespace WID
                     _currPattern = value;
                     if (_currPattern == null)
                     {
-                        if (this.Children[0] is CanvasControl)
+                        if (this.Children[0] is CanvasControl cc)
+                        {
+                            cc.RemoveFromVisualTree();
                             this.Children.RemoveAt(0);
+                        }
                     } else
                     {
                         UpdateTemplateBackground();
