@@ -921,9 +921,9 @@ namespace WID
                     CenterX = 0,
                     CenterY = 0,
                 };
-                pageThumb.RequestPageDelete += (s, e) => DeletePage(s!, e);
+                pageThumb.RequestPageDelete += DeletePage;
                 GridViewItem gvI = new GridViewItem();
-                gvI.Tapped += (s, e) => NavigateToPage(s, e);
+                gvI.Tapped += NavigateToPage;
                 gvI.Content = pageThumb;
                 gvI.Width = 176;
                 gvI.Height = 264;
@@ -1001,7 +1001,7 @@ namespace WID
             }
         }
 
-        private void DeletePage(object sender, DeletePageArgs args)
+        private void DeletePage(object? sender, DeletePageArgs args)
         {
             int i = 0;
             foreach (GridViewItem pageThumb in gvThumbnails.Items)
