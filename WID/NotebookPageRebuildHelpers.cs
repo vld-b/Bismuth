@@ -13,7 +13,6 @@ namespace WID
     {
         public void Rebuild()
         {
-            this.InitializeComponent();
             this.undoRedoSystem = new UndoRedoSystem();
             this.pageState = new PageState(null);
             contentCanvas = pageContent;
