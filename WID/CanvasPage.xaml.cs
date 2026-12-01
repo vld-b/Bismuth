@@ -340,8 +340,8 @@ namespace WID
         {
             SuspendingDeferral def = e.SuspendingOperation.GetDeferral();
 
-            await SaveFileSafe();
             await HaltPeriodicSave();
+            await SaveFileWithDialog();
 
             def.Complete();
         }
