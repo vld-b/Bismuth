@@ -171,7 +171,6 @@ namespace WID
                     new System.Collections.ObjectModel.ObservableCollection<PageConfig>(),
                     -1,
                     new List<int>(),
-                    new LastNotebookState(),
                     -1,
                     new List<int>(),
                     new DefaultTemplate(options.chosenPattern),

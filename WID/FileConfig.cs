@@ -35,7 +35,6 @@ namespace WID
         public ObservableCollection<PageConfig> pageMapping { get; set; }
         public int maxPageID { get; set; }
         public List<int> usablePageIDs { get; set; }
-        public LastNotebookState lastNotebookState { get; set; }
         public int maxTextID { get; set; }
         public List<int> usableTextIDs { get; set; }
         public DefaultTemplate defaultTemplate { get; set; }
@@ -49,7 +48,6 @@ namespace WID
             this.pageMapping = new ObservableCollection<PageConfig>();
             this.maxPageID = -1;
             this.usablePageIDs = new List<int>();
-            this.lastNotebookState = new LastNotebookState();
             this.maxTextID = -1;
             this.usableTextIDs = new List<int>();
             this.defaultTemplate = new DefaultTemplate(null);
@@ -64,7 +62,6 @@ namespace WID
             ObservableCollection<PageConfig> pageMapping,
             int maxPageID,
             List<int> usablePageIDs,
-            LastNotebookState lastNotebookState,
             int maxTextID,
             List<int> usableTextIDs,
             DefaultTemplate defaultTemplate,
@@ -77,7 +74,6 @@ namespace WID
             this.pageMapping = pageMapping;
             this.maxPageID = maxPageID;
             this.usablePageIDs = usablePageIDs;
-            this.lastNotebookState = lastNotebookState;
             this.maxTextID = maxTextID;
             this.usableTextIDs = usableTextIDs;
             this.defaultTemplate = defaultTemplate;
@@ -375,28 +371,6 @@ namespace WID
 
     [JsonSerializable(typeof(NotebookConfig))]
     internal partial class NotebookConfigJsonContext : JsonSerializerContext {}
-
-    public class LastNotebookState
-    {
-        public double vertScrollPos { get; set; }
-        public double horizScrollPos { get; set; }
-        public float zoomFactor { get; set; }
-
-        public LastNotebookState()
-        {
-            vertScrollPos = 0d;
-            horizScrollPos = 0d;
-            zoomFactor = 1f;
-
-        }
-
-        public LastNotebookState(double vertScrollPos, double horizScrollPos, float zoomFactor)
-        {
-            this.vertScrollPos = vertScrollPos;
-            this.horizScrollPos = horizScrollPos;
-            this.zoomFactor = zoomFactor;
-        }
-    }
 
     public class PageConfig
     {
