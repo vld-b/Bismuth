@@ -133,7 +133,7 @@ namespace WID
                         if (this.Children[0] is CanvasControl cc)
                         {
                             cc.RemoveFromVisualTree();
-                            this.Children.RemoveAt(0);
+                            this.Children.Remove(cc); // Remove just in case because I don't understand docs
                         }
                     } else
                     {
@@ -623,7 +623,7 @@ namespace WID
             if (Children[0] is CanvasControl cc)
             {
                 cc.RemoveFromVisualTree();
-                Children.Remove(cc); // Remove just in case because I don't understand docs
+                this.Children.Remove(cc); // Remove just in case because I don't understand docs
             }
 
             CanvasControl c = new CanvasControl
