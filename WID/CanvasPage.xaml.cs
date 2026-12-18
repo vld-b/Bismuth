@@ -349,20 +349,6 @@ namespace WID
 
         private async void PageBack(object sender, RoutedEventArgs e)
         {
-            await SaveFileSafe();
-            await HaltPeriodicSave();
-            if (textToScrollTo is not null)
-            {
-                ITextRange docRange = textToScrollTo.TextBox.Document.GetRange(0, TextConstants.MaxUnitCount);
-                Color defaultBg = ((SolidColorBrush)textToScrollTo.TextBox.Background).Color;
-                Color defaultFg = ((SolidColorBrush)textToScrollTo.TextBox.Foreground).Color;
-                docRange.CharacterFormat.BackgroundColor = defaultBg;
-                docRange.CharacterFormat.ForegroundColor = defaultFg;
-            }
-            Dispose();
-            App.Current.Suspending -= AppClosed;
-            App.Current.Resuming -= AppResuming;
-
             if (Frame.CanGoBack)
                 Frame.GoBack();
         }
@@ -372,6 +358,13 @@ namespace WID
             foreach (NotebookPage page in spPageView.Children)
                 page.Dispose();
             spPageView.Children.Clear();
+            foreach (GridViewItem pageThumbItem in gvThumbnails.Items)
+            {
+                PageThumbnail pageThumb = (PageThumbnail)pageThumbItem.Content;
+                pageThumb.page.Dispose();
+                pageThumb.RequestPageDelete -= DeletePage;
+                pageThumb.Tapped -= NavigateToPage;
+            }
             file = null;
             configFile = null;
             searchNav = null;
@@ -509,6 +502,25 @@ namespace WID
             undoRedoSystem.FlushStacks();
 
             InitializeThumbnails();
+        }
+
+        protected override async void OnNavigatingFrom(NavigatingCancelEventArgs e)
+        {
+            base.OnNavigatingFrom(e);
+
+            await SaveFileSafe();
+            await HaltPeriodicSave();
+            if (textToScrollTo is not null)
+            {
+                ITextRange docRange = textToScrollTo.TextBox.Document.GetRange(0, TextConstants.MaxUnitCount);
+                Color defaultBg = ((SolidColorBrush)textToScrollTo.TextBox.Background).Color;
+                Color defaultFg = ((SolidColorBrush)textToScrollTo.TextBox.Foreground).Color;
+                docRange.CharacterFormat.BackgroundColor = defaultBg;
+                docRange.CharacterFormat.ForegroundColor = defaultFg;
+            }
+            Dispose();
+            App.Current.Suspending -= AppClosed;
+            App.Current.Resuming -= AppResuming;
         }
 
         private async void AddPageClicked(object sender, RoutedEventArgs e)
