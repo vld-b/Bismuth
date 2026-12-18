@@ -98,8 +98,13 @@ namespace WID
                 {
                     if (this.Children[0] is CanvasControl cc)
                     {
+                        if (_previousPattern is not null)
+                        {
+                            cc.CreateResources -= _previousPattern.CreateResources;
+                            cc.Draw -= _previousPattern.DrawOnCanvas;
+                        }
                         cc.RemoveFromVisualTree();
-                        this.Children.RemoveAt(0);
+                        this.Children.Remove(cc); // Remove just in case because I don't understand docs
                     }
                     _templateCanvas = value;
                     if (_templateCanvas != null)
@@ -107,6 +112,7 @@ namespace WID
                 }
             }
         }
+        private PageTemplatePattern? _previousPattern;
         private PageTemplatePattern? _currPattern;
         public PageTemplatePattern? currentPattern
         {
@@ -115,7 +121,13 @@ namespace WID
             {
                 if (_currPattern != value)
                 {
+                    if (_currPattern is not null)
+                        _currPattern.TemplatePropertiesChanged -= UpdateTemplateBackgroundEvent;
+
+                    _previousPattern = _currPattern;
+
                     _currPattern = value;
+
                     if (_currPattern == null)
                     {
                         if (this.Children[0] is CanvasControl cc)
@@ -163,7 +175,7 @@ namespace WID
             //    }
             //}
 
-            this.Unloaded += (s, e) => templateCanvas = null;
+            Unloaded += RemoveTemplateCanvas;
             inkPres.UnprocessedInput.PointerPressed += StartLasso;
             inkPres.UnprocessedInput.PointerMoved += ContinueLasso;
             inkPres.UnprocessedInput.PointerReleased += EndLasso;
@@ -232,6 +244,12 @@ namespace WID
                 currentPattern.TemplatePropertiesChanged -= UpdateTemplateBackgroundEvent;
             currentPattern = null;
             storedElements = null;
+
+            inkPres.UnprocessedInput.PointerPressed -= StartLasso;
+            inkPres.UnprocessedInput.PointerMoved -= ContinueLasso;
+            inkPres.UnprocessedInput.PointerReleased -= EndLasso;
+            inkCanvas.InkPresenter.StrokeInput.StrokeStarted -= StartedDrawingInk;
+            inkCanvas.InkPresenter.StrokesErased -= DeletedStrokes;
         }
 
         public void Unload()
@@ -601,9 +619,12 @@ namespace WID
         {
             if (_currPattern is null)
                 return;
-
-            if (this.Children[0] is CanvasControl)
-                this.Children.RemoveAt(0);
+            
+            if (Children[0] is CanvasControl cc)
+            {
+                cc.RemoveFromVisualTree();
+                Children.Remove(cc); // Remove just in case because I don't understand docs
+            }
 
             CanvasControl c = new CanvasControl
             {
@@ -612,7 +633,7 @@ namespace WID
             };
             c.CreateResources += _currPattern!.CreateResources;
             c.Draw += _currPattern!.DrawOnCanvas;
-            this.templateCanvas = c;
+            templateCanvas = c;
         }
 
         public void RemoveOnPageItemFromPage(IOnPageItem item)
@@ -702,6 +723,14 @@ namespace WID
                 inkCanvas.IsHitTestVisible = false;
                 inkCanvas.InkPresenter.InputDeviceTypes = Windows.UI.Core.CoreInputDeviceTypes.None;
             }
+        }
+
+        private void RemoveTemplateCanvas(object sender, RoutedEventArgs e)
+        {
+            templateCanvas?.RemoveFromVisualTree();
+            Children.Remove(templateCanvas);
+            templateCanvas = null;
+            Unloaded -= RemoveTemplateCanvas;
         }
 
         private void StartLasso(InkUnprocessedInput sender, Windows.UI.Core.PointerEventArgs e)
