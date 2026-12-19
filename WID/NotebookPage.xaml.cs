@@ -728,7 +728,7 @@ namespace WID
         private void RemoveTemplateCanvas(object sender, RoutedEventArgs e)
         {
             templateCanvas?.RemoveFromVisualTree();
-            Children.Remove(templateCanvas);
+            this.Children.Remove(templateCanvas);
             templateCanvas = null;
             Unloaded -= RemoveTemplateCanvas;
         }
