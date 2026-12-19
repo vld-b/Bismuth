@@ -70,9 +70,15 @@ namespace WID
             page.canvas.InkPresenter.StrokesCollected += AddDriedStrokeToUndoStack;
             page.canvas.InkPresenter.StrokesErased += AddDeletedStrokeToUndoStack;
 
-            List<NotebookPage> pages = new List<NotebookPage>();
-            pages.Add(page);
+            //List<NotebookPage> pages = new List<NotebookPage>(); // Unneeded code
+            //pages.Add(page);
             //undoStack.Push(new UndoAddPages(pages, parent, this));
+        }
+
+        public void UnregisterPageFromSystem(NotebookPage page)
+        {
+            page.canvas.InkPresenter.StrokesCollected -= AddDriedStrokeToUndoStack;
+            page.canvas.InkPresenter.StrokesErased -= AddDeletedStrokeToUndoStack;
         }
 
         public void RegisterUndoButton(Control activator)

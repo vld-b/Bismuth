@@ -250,6 +250,8 @@ namespace WID
             inkPres.UnprocessedInput.PointerReleased -= EndLasso;
             inkCanvas.InkPresenter.StrokeInput.StrokeStarted -= StartedDrawingInk;
             inkCanvas.InkPresenter.StrokesErased -= DeletedStrokes;
+
+            undoRedoSystem.UnregisterPageFromSystem(this);
         }
 
         public void Unload()
