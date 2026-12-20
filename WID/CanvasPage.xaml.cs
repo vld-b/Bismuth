@@ -506,8 +506,6 @@ namespace WID
 
         protected override async void OnNavigatingFrom(NavigatingCancelEventArgs e)
         {
-            base.OnNavigatingFrom(e);
-
             await SaveFileSafe();
             await HaltPeriodicSave();
             if (textToScrollTo is not null)
@@ -521,6 +519,8 @@ namespace WID
             Dispose();
             App.Current.Suspending -= AppClosed;
             App.Current.Resuming -= AppResuming;
+
+            base.OnNavigatingFrom(e);
         }
 
         private async void AddPageClicked(object sender, RoutedEventArgs e)
