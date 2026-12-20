@@ -96,7 +96,7 @@ namespace WID
             {
                 if (_templateCanvas != value)
                 {
-                    if (this.Children[0] is CanvasControl cc)
+                    if (this.Children.Count > 0 && this.Children[0] is CanvasControl cc)
                     {
                         if (_previousPattern is not null)
                         {
@@ -130,7 +130,7 @@ namespace WID
 
                     if (_currPattern == null)
                     {
-                        if (this.Children[0] is CanvasControl cc)
+                        if (this.Children.Count > 0 && this.Children[0] is CanvasControl cc)
                         {
                             cc.RemoveFromVisualTree();
                             this.Children.Remove(cc); // Remove just in case because I don't understand docs
@@ -252,6 +252,13 @@ namespace WID
             inkCanvas.InkPresenter.StrokesErased -= DeletedStrokes;
 
             undoRedoSystem.UnregisterPageFromSystem(this);
+
+#pragma warning disable CS8625 // Cannot convert null literal to non-nullable reference type.
+            ruler = null;
+            protractor = null;
+            inkAnal = null;
+            recContainer = null;
+#pragma warning restore CS8625 // Cannot convert null literal to non-nullable reference type.
         }
 
         public void Unload()
@@ -622,7 +629,7 @@ namespace WID
             if (_currPattern is null)
                 return;
             
-            if (Children[0] is CanvasControl cc)
+            if (Children.Count > 0 && Children[0] is CanvasControl cc)
             {
                 cc.RemoveFromVisualTree();
                 this.Children.Remove(cc); // Remove just in case because I don't understand docs
