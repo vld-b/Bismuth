@@ -227,7 +227,7 @@ namespace WID
                     return;
                 }
                 if (!cancellationToken.IsCancellationRequested)
-                    await SaveFileSilent();
+                    await SaveFileSilent(false);
             }
         }
 
@@ -265,14 +265,14 @@ namespace WID
             ContentDialog popup = Utils.ShowLoadingPopup("Saving file...");
             savingBar = (Microsoft.UI.Xaml.Controls.ProgressBar)popup.Content;
 
-            await SaveFileSilent();
+            await SaveFileSilent(true);
 
             savingBar = null;
             popup.Hide();
             _ = Utils.ShowTeachingTip(ttInfoPopup, Loc.GetLocalizedString("CanvasPageTeachingTipFileSavedTitle"), "", 3000);
         }
 
-        private async Task SaveFileSilent()
+        private async Task SaveFileSilent(bool rebuildSearchIndex)
         {
             if (file is null || configFile is null || !finishedLoading)
                 return;
@@ -305,11 +305,14 @@ namespace WID
             if ((new FileInfo(configFile.Path)).Length == 0)
                 Debugger.Break();
 
-            int currentSearchableNotebookIndex = App.SearchableNotebooks.FindIndex(0, (sn) => { return Utils.GetNotebookPathFromFolder(file!) == Utils.GetNotebookPathFromFolder(sn.notebookFolder); });
-            if (currentSearchableNotebookIndex == -1)
-                App.SearchableNotebooks.Add(await SearchableNotebook.FromConfig(config, file));
-            else
-                App.SearchableNotebooks[currentSearchableNotebookIndex] = await SearchableNotebook.FromConfig(config, file);
+            if (rebuildSearchIndex)
+            {
+                int currentSearchableNotebookIndex = App.SearchableNotebooks.FindIndex(0, (sn) => { return Utils.GetNotebookPathFromFolder(file!) == Utils.GetNotebookPathFromFolder(sn.notebookFolder); });
+                if (currentSearchableNotebookIndex == -1)
+                    App.SearchableNotebooks.Add(await SearchableNotebook.FromConfig(config, file));
+                else
+                    App.SearchableNotebooks[currentSearchableNotebookIndex] = await SearchableNotebook.FromConfig(config, file);
+            }
 
             pending.Unlock();
 
@@ -335,11 +338,16 @@ namespace WID
         private async void AppClosed(object sender, SuspendingEventArgs e)
         {
             SuspendingDeferral def = e.SuspendingOperation.GetDeferral();
+            try
+            {
+                await HaltPeriodicSave();
+                await SaveFileSilent(false);
+            }
+            finally
+            {
+                def.Complete();
+            }
 
-            await HaltPeriodicSave();
-            await SaveFileWithDialog();
-
-            def.Complete();
         }
 
         private void AppResuming(object? sender, object e)
