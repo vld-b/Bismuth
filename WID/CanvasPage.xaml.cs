@@ -462,19 +462,33 @@ namespace WID
                     };
                     page.savePageToDisk += SavePageToDisk;
                     spPageView.Children.Add(page);
+                    if (!customNavigationNeeded && i == (config!.pageMapping.Count-1))
+                    { // If custom nav is needed and current page's index is pageIndex or if it's the last page without custom nav needed
+                        page.UpdateLayout();
+                        page.StartBringIntoView(
+                            new BringIntoViewOptions
+                            {
+                                AnimationDesired = false,
+                                VerticalAlignmentRatio = 0d,
+                                HorizontalAlignmentRatio = .5d,
+                            }
+                            );
+                        ConnectedAnimation anim = ConnectedAnimationService.GetForCurrentView().GetAnimation("OpenNotebook");
+                        if (anim is not null)
+                        {
+                            anim.TryStart(spPageView.Children.Last());
+                        }
+                    }
+                    else if (customNavigationNeeded && i == searchNav!.pageIndex)
+                    {
+                        page.LayoutUpdated += ScrollToLastPage;
+                        pageToScrollTo = page;
+                    }
                 }
 
                 if (customNavigationNeeded)
                 {
-                    pageLoadingTasks.Add(
-                    LoadPageFromDisk(searchNav!.pageIndex).ContinueWith(async (pageTask) =>
-                        {
-                            NotebookPage page = await pageTask;
-                            page.LayoutUpdated += ScrollToLastPage;
-                            pageToScrollTo = page;
-                        }
-                        )
-                    );
+                    pageLoadingTasks.Add(LoadPageFromDisk(searchNav!.pageIndex));
 
                     int startIndex = Math.Clamp(searchNav!.pageIndex - 3, 0, config.pageMapping.Count - 1);
                     int finishIndex = Math.Clamp(searchNav!.pageIndex + 3, 0, config.pageMapping.Count - 1);
@@ -493,9 +507,6 @@ namespace WID
                     {
                         pageLoadingTasks.Add(LoadPageFromDisk(i));
                     }
-                    NotebookPage lastPage = (NotebookPage)spPageView.Children[config!.pageMapping.Count - 1];
-                    lastPage.LayoutUpdated += ScrollToLastPage;
-                    pageToScrollTo = lastPage;
                 }
             } else
             {
