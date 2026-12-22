@@ -356,10 +356,10 @@ namespace WID
             spPageView.Children.Clear();
             foreach (GridViewItem pageThumbItem in gvThumbnails.Items)
             {
+                pageThumbItem.Tapped -= NavigateToPage;
                 PageThumbnail pageThumb = (PageThumbnail)pageThumbItem.Content;
-                pageThumb.page.Dispose();
                 pageThumb.RequestPageDelete -= DeletePage;
-                pageThumb.Tapped -= NavigateToPage;
+                pageThumb.page.Dispose();
             }
             file = null;
             configFile = null;
@@ -952,6 +952,13 @@ namespace WID
         private void InitializeThumbnails()
         {
             gvThumbnails.Items.Clear();
+            ScaleTransform thumbnailPageTransform = new ScaleTransform
+            {
+                ScaleX = 176.0d / 2100.0d,
+                ScaleY = 264.0d / 2970.0d,
+                CenterX = 0,
+                CenterY = 0,
+            };
             foreach (NotebookPage page in spPageView.Children)
             {
                 PageThumbnail pageThumb;
@@ -961,13 +968,7 @@ namespace WID
                     pageThumb = new PageThumbnail(page.id, page.Width, page.Height);
                 pageThumb.page.inkPres.InputProcessingConfiguration.Mode = InkInputProcessingMode.None;
                 pageThumb.page.inkPres.StrokeContainer = page.inkPres.StrokeContainer;
-                pageThumb.page.RenderTransform = new ScaleTransform
-                {
-                    ScaleX = 176.0d / page.Width,
-                    ScaleY = 264.0d / page.Height,
-                    CenterX = 0,
-                    CenterY = 0,
-                };
+                pageThumb.page.RenderTransform = thumbnailPageTransform;
                 pageThumb.RequestPageDelete += DeletePage;
                 GridViewItem gvI = new GridViewItem();
                 gvI.Tapped += NavigateToPage;
