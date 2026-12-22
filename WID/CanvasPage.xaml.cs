@@ -282,8 +282,6 @@ namespace WID
 
             pending.Lock();
 
-            config!.pageMapping = new ObservableCollection<PageConfig>(new List<PageConfig>(spPageView.Children.Count));
-
             await pending.ApplyPendingFileOperations();
 
             if (savingBar is not null)
@@ -295,13 +293,15 @@ namespace WID
 
             foreach (NotebookPage page in spPageView.Children)
             {
-                await config!.AddPageWhileSaving(page, file, file, false);
+                //await config!.AddPageWhileSaving(page, file, file, false);
+                if (page.isLoaded) // Save only pages currently loaded in, other take care of themselves in Unload()
+                    await config!.AddPageWhileSaving(page, file, file, false);
                 if (savingBar is not null)
                     savingBar.Value += 1.0d;
             }
 
             configFile = await file.CreateFileAsync("config.json", CreationCollisionOption.ReplaceExisting);
-            await config.SerializeToFile(configFile);
+            await config!.SerializeToFile(configFile);
             if ((new FileInfo(configFile.Path)).Length == 0)
                 Debugger.Break();
 
@@ -389,7 +389,7 @@ namespace WID
             textToScrollTo = null;
         }
 
-        private void AdjustLoadedPages(object sender, ScrollViewerViewChangedEventArgs e)
+        private async void AdjustLoadedPages(object sender, ScrollViewerViewChangedEventArgs e)
         {
             GetCurrentPage();
 
@@ -399,15 +399,40 @@ namespace WID
                 if (0 <= currentlyEvaluatingPageIndex && currentlyEvaluatingPageIndex < spPageView.Children.Count)
                 {
                     NotebookPage currentlyEvaluatingPage = (NotebookPage)spPageView.Children[currentlyEvaluatingPageIndex];
-                    if (!currentlyEvaluatingPage.hasFinishedLoadingFromConfig)
-                        continue;
 
                     if (-3 < i && i < 3)
-                        currentlyEvaluatingPage.Load();
+                    {
+                        if (currentlyEvaluatingPage.hasFinishedLoadingFromConfig)
+                            currentlyEvaluatingPage.Load();
+                        else
+                        {
+                            await config!.LoadPage(currentlyEvaluatingPage, file!, currentlyEvaluatingPageIndex, svPageZoom, FocusedOnPageItem, UnfocusedOnPageItem, undoRedoSystem, pageState);
+                            currentlyEvaluatingPage.SetupForDrawing(attrs, currentInkingTool);
+                            undoRedoSystem.RegisterPageToSystem(currentlyEvaluatingPage, spPageView);
+                            currentlyEvaluatingPage.hasFinishedLoadingFromConfig = true;
+                        }
+                    }
                     else
                         currentlyEvaluatingPage.Unload();
                 }
             }
+        }
+
+        private async Task<NotebookPage> LoadPageFromDisk(int pageIndex)
+        {
+            NotebookPage page = (NotebookPage)spPageView.Children[pageIndex];
+            await config!.LoadPage(page, file!, pageIndex, svPageZoom, FocusedOnPageItem, UnfocusedOnPageItem, undoRedoSystem, pageState);
+            undoRedoSystem.RegisterPageToSystem(page, spPageView);
+            page.hasFinishedLoadingFromConfig = true;
+            page.SetupForDrawing(attrs, currentInkingTool);
+
+            return page;
+        }
+
+        private async Task SavePageToDisk(NotebookPage page, EventArgs e)
+        {
+            NotebookConfig tempConfig = new NotebookConfig();
+            await tempConfig.AddPageWhileSaving(page, file!, file!, false);
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -442,47 +467,79 @@ namespace WID
 
                 for (int i = 0; i < config!.pageMapping.Count; ++i)
                 {
-                    spPageView.Children.Add(new NotebookPage
+                    NotebookPage page = new NotebookPage
                     {
                         Width = 2100,
                         Height = 2970,
-                    });
+                        isNewPage = false
+                    };
+                    page.savePageToDisk += SavePageToDisk;
+                    spPageView.Children.Add(page);
                 }
 
-                for (int i = config!.pageMapping.Count-1; 0 <= i; --i) // Load pages backwards because user sees last page first
+                if (customNavigationNeeded)
                 {
-                    NotebookPage page = (NotebookPage)spPageView.Children[i];
-                    await config.LoadPage(page, file!, i, svPageZoom, FocusedOnPageItem, UnfocusedOnPageItem, undoRedoSystem, pageState);
-                    if (page.currentPattern is not null)
-                        await page.currentPattern.drawingTask.Task;
-                    page.Unload();
-                    page.hasFinishedLoadingFromConfig = true;
+                    NotebookPage targetPage = await LoadPageFromDisk(searchNav!.pageIndex);
 
-                    if (config is null)
-                        return;
+                    targetPage.LayoutUpdated += ScrollToLastPage;
+                    pageToScrollTo = targetPage;
 
-                    if (customNavigationNeeded && page.id == searchNav!.pageId)
+                    int startIndex = Math.Clamp(searchNav!.pageIndex - 3, 0, config.pageMapping.Count - 1);
+                    int finishIndex = Math.Clamp(searchNav!.pageIndex + 3, 0, config.pageMapping.Count - 1);
+                    for (int i = startIndex; i <= finishIndex; ++i)
                     {
-                        page.LayoutUpdated += ScrollToLastPage;
-                        pageToScrollTo = page;
+                        if (i == searchNav!.pageIndex)
+                            continue;
+                        await LoadPageFromDisk(i);
                     }
-                    else if (i == config.pageMapping.Count - 1 && !customNavigationNeeded)
-                    {
-                        pageToScrollTo = page;
-                        page.LayoutUpdated += ScrollToLastPage;
-                        page.UpdateLayout();
-                    }
-
-                    undoRedoSystem.RegisterPageToSystem(page, spPageView);
-
-                    if (this.IsLoaded)
-                        page.SetupForDrawing(attrs, currentInkingTool);
-
-                    else
-                        this.Loaded += (s, e) => page.SetupForDrawing(attrs, currentInkingTool);
-
-                    pbFileStatus.Value = config!.pageMapping.Count - i;
                 }
+                else if (config!.pageMapping.Count != 0)
+                {
+                    int startIndex = Math.Clamp(config!.pageMapping.Count - 4, 0, config.pageMapping.Count - 1);
+                    int finishIndex = config!.pageMapping.Count - 1;
+                    for (int i = startIndex; i <= finishIndex; ++i)
+                    {
+                        await LoadPageFromDisk(i);
+                    }
+                    NotebookPage lastPage = (NotebookPage)spPageView.Children[config!.pageMapping.Count - 1];
+                    lastPage.LayoutUpdated += ScrollToLastPage;
+                    pageToScrollTo = lastPage;
+                }
+
+                //for (int i = config!.pageMapping.Count-1; 0 <= i; --i) // Load pages backwards because user sees last page first
+                //{
+                //    NotebookPage page = (NotebookPage)spPageView.Children[i];
+                //    await config.LoadPage(page, file!, i, svPageZoom, FocusedOnPageItem, UnfocusedOnPageItem, undoRedoSystem, pageState);
+                //    if (page.currentPattern is not null)
+                //        await page.currentPattern.drawingTask.Task;
+                //    page.Unload();
+                //    page.hasFinishedLoadingFromConfig = true;
+
+                //    if (config is null)
+                //        return;
+
+                //    if (customNavigationNeeded && page.id == searchNav!.pageId)
+                //    {
+                //        page.LayoutUpdated += ScrollToLastPage;
+                //        pageToScrollTo = page;
+                //    }
+                //    else if (i == config.pageMapping.Count - 1 && !customNavigationNeeded)
+                //    {
+                //        pageToScrollTo = page;
+                //        page.LayoutUpdated += ScrollToLastPage;
+                //        page.UpdateLayout();
+                //    }
+
+                //    undoRedoSystem.RegisterPageToSystem(page, spPageView);
+
+                //    if (this.IsLoaded)
+                //        page.SetupForDrawing(attrs, currentInkingTool);
+
+                //    else
+                //        this.Loaded += (s, e) => page.SetupForDrawing(attrs, currentInkingTool);
+
+                //    pbFileStatus.Value = config!.pageMapping.Count - i;
+                //}
             } else
             {
                 config = new NotebookConfig(
@@ -551,11 +608,12 @@ namespace WID
                 )
             {
                 hasBeenModifiedSinceSave = true,
+                isNewPage = true,
             };
             undoRedoSystem.RegisterPageToSystem(page, spPageView);
             //undoRedoSystem.AddToUndoStack(new UndoAddPages(new List<NotebookPage> { page }, spPageView, undoRedoSystem));
 
-            config!.pageMapping.Add(new PageConfig(page.id, page.Width, page.Height, false));
+            config!.pageMapping.Add(new PageConfig(page.id, page.Width, page.Height, false) { pagePattern = page.currentPattern, hasTemplate = page.hasPattern});
 
             pending.RemovePendingDeletions(config!.pageMapping.Last().fileName);
             pending.RemovePendingDeletions(config!.pageMapping.Last().RecognizedTextFilename);
@@ -573,14 +631,20 @@ namespace WID
             ResumePeriodicSave();
         }
 
-        private async Task AddPage(NotebookPage page)
+        private async Task AddPage(NotebookPage page) // Add a healthy (unique IDs) page -> unique ID check not needed
         {
             await HaltPeriodicSave();
 
+            page.isNewPage = true;
             undoRedoSystem.RegisterPageToSystem(page, spPageView);
             //undoRedoSystem.AddToUndoStack(new UndoAddPages(new List<NotebookPage> { page }, spPageView, undoRedoSystem));
             page.hasBeenModifiedSinceSave = true;
-            config!.pageMapping.Add(new PageConfig(page.id, page.Width, page.Height, page.hasBg));
+            PageConfig newConfig = new PageConfig(page.id, page.Width, page.Height, page.hasBg)
+            {
+                pagePattern = page.currentPattern,
+                hasTemplate = page.hasPattern,
+            };
+
             pending.RemovePendingDeletions(config!.pageMapping.Last().fileName);
             pending.RemovePendingDeletions(config!.pageMapping.Last().RecognizedTextFilename);
             if (page.hasBg)
@@ -590,6 +654,14 @@ namespace WID
                 pending.AddPendingCreations(onPageItem.FileName);
                 pending.RemovePendingDeletions(onPageItem.FileName);
                 onPageItem.HasBeenModified = true;
+                if (onPageItem is OnPageText txt)
+                {
+                    newConfig.textBoxes.Add(new TextData(txt.id, page.id, txt.Width, txt.Height, Canvas.GetTop(txt), Canvas.GetLeft(txt)));
+                }
+                else if (onPageItem is OnPageImage img)
+                {
+                    newConfig.images.Add(new ImageData(img.id, page.id, img.Width, img.Height, Canvas.GetTop(img), Canvas.GetLeft(img)));
+                }
             }
             page.SetupForDrawing(attrs, currentInkingTool);
             spPageView.Children.Add(page);
@@ -600,6 +672,8 @@ namespace WID
                 HorizontalAlignmentRatio = .5d,
             };
             page.StartBringIntoView(options);
+
+            config.pageMapping.Add(newConfig);
 
             ResumePeriodicSave();
         }
@@ -617,6 +691,7 @@ namespace WID
             page = new NotebookPage(config!.GetNewPageID(), bmp, undoRedoSystem, pageState)
             {
                 hasBeenModifiedSinceSave = true,
+                isNewPage = true,
             };
             undoRedoSystem.RegisterPageToSystem(page, spPageView);
             //undoRedoSystem.AddToUndoStack(new UndoAddPages(new List<NotebookPage> { page }, spPageView, undoRedoSystem));
@@ -680,6 +755,7 @@ namespace WID
                     page = new NotebookPage(pageId, bmpImage, undoRedoSystem, pageState)
                     {
                         hasBeenModifiedSinceSave = true,
+                        isNewPage = true,
                     };
                     undoRedoSystem.RegisterPageToSystem(page, spPageView);
                     addedPages.Add(page);
@@ -1112,6 +1188,14 @@ namespace WID
                 currentPage,
                 svPageZoom
                 );
+            foreach (PageConfig pageConfig in config.pageMapping)
+            {
+                if (pageConfig.id == currentPage.id)
+                {
+                    pageConfig.textBoxes.Add(new TextData(txt.id, currentPage.id, txt.Width, txt.Height, txt.Top, txt.Left));
+                    break;
+                }
+            }
             pending.AddPendingCreations("text" + (txt.id == 0 ? "" : (" (" + txt.id + ")")) + ".rtf");
             pending.RemovePendingDeletions("text" + (txt.id == 0 ? "" : (" (" + txt.id + ")")) + ".rtf");
             currentPage!.AddOnPageItemToPage(txt);
@@ -1573,7 +1657,15 @@ namespace WID
                 svPageZoom,
                 true
                 );
-            currentPage!.AddOnPageItemToPage(opI);
+            foreach (PageConfig pageConfig in config.pageMapping)
+            {
+                if (pageConfig.id == currentPage!.id)
+                {
+                    pageConfig.images.Add(new ImageData(config.GetNewImageID(), currentPage!.id, opI.Width, opI.Height, opI.Top, opI.Left));
+                    break;
+                }
+            }
+            currentPage.AddOnPageItemToPage(opI);
             opI.ImageGotFocus += FocusedOnPageItem;
             opI.ImageLostFocus += UnfocusedOnPageItem;
             pending.AddPendingCreations(opI.FileName);

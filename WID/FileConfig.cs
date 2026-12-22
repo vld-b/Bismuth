@@ -5,6 +5,7 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -84,6 +85,9 @@ namespace WID
 
         public async Task AddPageWhileSaving(NotebookPage page, StorageFolder destFolder, StorageFolder originFolder, bool isExporting)
         {
+            if (!page.hasFinishedLoadingFromConfig)
+                return;
+
             bool inkShouldBeSaved = page.hasBeenModifiedSinceSave;
             if (page.hasBeenModifiedSinceSave || isExporting)
             {
@@ -96,11 +100,6 @@ namespace WID
                 StorageFile bgFile = await originFolder.GetFileAsync("bg" + (page.id == 0 ? "" : " (" + page.id + ")") + ".png");
                 await bgFile.CopyAsync(destFolder);
             }
-
-            PageConfig currentConfig = new PageConfig(page.id, page.Width, page.Height, page.hasBg);
-            currentConfig.pagePattern = page.currentPattern;
-            currentConfig.hasTemplate = page.hasPattern;
-            pageMapping.Add(currentConfig);
 
             bool anyTextBoxHasBeenModified = false;
 
@@ -116,26 +115,9 @@ namespace WID
                             txt.SaveToStream(stream);
                         txt.hasBeenModifiedSinceSave = false;
                     }
-
-                    currentConfig.textBoxes.Add(new TextData(
-                        txt.id,
-                        page.id,
-                        txt.Width,
-                        txt.Height,
-                        Canvas.GetTop(txt),
-                        Canvas.GetLeft(txt))
-                        );
-                } else if (onPageItem is OnPageImage img)
+                }
+                else if (onPageItem is OnPageImage img)
                 {
-                    ImageData imgData = new ImageData(
-                        img.id,
-                        img.containingPage.id,
-                        img.Width,
-                        img.Height,
-                        Canvas.GetTop(img),
-                        Canvas.GetLeft(img)
-                        );
-                    currentConfig.images.Add(imgData);
                     if (!img.isNewImage && !isExporting) // Only save image if necessary
                         continue;
 
@@ -178,6 +160,8 @@ namespace WID
                 StorageFile containtedTextFile = await destFolder.CreateFileAsync("recText" + (page.id == 0 ? "" : (" (" + page.id + ")")) + ".json", CreationCollisionOption.ReplaceExisting);
                 await page.recTextCollection.SerializeToFile(containtedTextFile);
             }
+
+            page.isNewPage = false;
         }
 
         public async Task<NotebookPage> LoadPage(
@@ -191,6 +175,9 @@ namespace WID
             PageState pageState
             )
         {
+            if (page.isNewPage)
+                return page; // Return page unchanged
+
             PageConfig currentConfig = pageMapping[pageIndex];
 
             StorageFile ink = await folder.GetFileAsync(currentConfig.fileName);
@@ -276,6 +263,9 @@ namespace WID
                 img.ImageLostFocus += unfocusedOnPageItem;
             }
 
+            if (page.currentPattern is not null)
+                await page.currentPattern.drawingTask.Task;
+
             await page.LoadFromFile(ink);
 
             return page;
@@ -325,6 +315,19 @@ namespace WID
 
         public void DeleteTextWithId(int id)
         {
+            foreach (PageConfig pageConfig in pageMapping)
+            {
+                foreach (TextData txt in pageConfig.textBoxes)
+                {
+                    if (txt.id == id)
+                    {
+                        pageConfig.textBoxes.Remove(txt);
+                        goto unregisterTextId;
+                    }
+                }
+            }
+
+        unregisterTextId:
             if (id == maxTextID)
                 --maxTextID;
             else
@@ -333,6 +336,19 @@ namespace WID
 
         public void DeleteImageWithId(int id)
         {
+            foreach (PageConfig pageConfig in pageMapping)
+            {
+                foreach (ImageData img in pageConfig.images)
+                {
+                    if (img.id == id)
+                    {
+                        pageConfig.images.Remove(img);
+                        goto unregisterImageId;
+                    }
+                }
+            }
+
+        unregisterImageId:
             if (id == maxImageID)
                 --maxImageID;
             else

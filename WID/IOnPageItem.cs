@@ -18,5 +18,7 @@ namespace WID
         public string FileName { get; }
         public bool HasBeenModified { set; }
         public void SetIsSelectable(bool isSelectable);
+        public int GetContainingPageId();
+        public int GetId();
     }
 }

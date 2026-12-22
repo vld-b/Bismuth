@@ -25,6 +25,7 @@ namespace WID
     {
         public StorageFolder notebookFolder { get; private set; }
         public string notebookName { get; private set; }
+        public int pageIndex { get; private set; }
         public int pageId { get; private set; }
         public RecognizedText recText { get; private set; }
         public int rating = 1;
@@ -36,6 +37,7 @@ namespace WID
             this.notebookName = notebookName;
             tbNotebookName.Text = notebookName;
             tbNotebookPage.Text = "page: " + notebookPage.ToString();
+            this.pageIndex = notebookPage;
             this.pageId = pageId;
             this.recText = recText;
         }

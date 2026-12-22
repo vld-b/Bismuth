@@ -222,7 +222,7 @@ namespace WID
 
             NotebookSearchResult selItem = (NotebookSearchResult)args.ChosenSuggestion;
 
-            SearchNavigation objectToPass = new SearchNavigation(selItem.notebookFolder, searchingFor, selItem.pageId, selItem.recText);
+            SearchNavigation objectToPass = new SearchNavigation(selItem.notebookFolder, searchingFor, selItem.pageIndex, selItem.pageId, selItem.recText);
 
             mainFrame.Navigate(
                 typeof(CanvasPage),

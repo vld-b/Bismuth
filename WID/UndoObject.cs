@@ -313,10 +313,24 @@ namespace WID
             containingSystem.pending.AddPendingCreations(el.FileName);
             containingSystem.pending.RemovePendingDeletions(el.FileName);
             // On redoing, the id's don't have to be reassigned because IOnPageItem would receive the same id. config file has to be notified anyway
-            if (el is OnPageText txt)
-                containingSystem.notebookConfig!.GetNewTextID();
-            else if (el is OnPageImage img)
-                containingSystem.notebookConfig!.GetNewImageID();
+            foreach(PageConfig pageConfig in containingSystem.notebookConfig!.pageMapping)
+            {
+                if (pageConfig.id != parentPage.id)
+                    continue;
+
+                if (el is OnPageText txt)
+                {
+                    pageConfig.textBoxes.Add(
+                        new TextData(containingSystem.notebookConfig.GetNewTextID(), parentPage.id, txt.Width, txt.Height, txt.Top, txt.Left)
+                        );
+                }
+                else if (el is OnPageImage img)
+                {
+                    pageConfig.images.Add(
+                        new ImageData(containingSystem.notebookConfig.GetNewImageID(), parentPage.id, img.Width, img.Height, img.Top, img.Left)
+                        );
+                }
+            }
         }
 
         public UndoAddOnPageElement(NotebookPage parentPage, IOnPageItem el, UndoRedoSystem containingSystem) : base(containingSystem)
@@ -345,15 +359,37 @@ namespace WID
     {
         IOnPageItem item;
         double oldX, oldY, newX, newY;
+        private TextData? txt;
+        private ImageData? img;
 
         public override void Undo()
         {
             item.SetPos(oldX, oldY);
+            if (txt is not null)
+            {
+                txt.top = oldY;
+                txt.left = oldX;
+            }
+            else if (img is not null)
+            {
+                img.top = oldY;
+                img.left = oldX;
+            }
         }
 
         public override void Redo()
         {
             item.SetPos(newX, newY);
+            if (txt is not null)
+            {
+                txt.top = newY;
+                txt.left = newX;
+            }
+            else if (img is not null)
+            {
+                img.top = newY;
+                img.left = newX;
+            }
         }
 
         public UndoMoveOnPageElement(IOnPageItem item, double oldX, double oldY, UndoRedoSystem containingSystem) : base(containingSystem)
@@ -363,6 +399,34 @@ namespace WID
             this.oldY = oldY;
             newX = item.Left;
             newY = item.Top;
+            foreach (PageConfig pageConfig in containingSystem.notebookConfig!.pageMapping)
+            {
+                if (pageConfig.id != item.GetContainingPageId())
+                    continue;
+
+                if (item is OnPageText)
+                {
+                    foreach (TextData txtData in pageConfig.textBoxes)
+                    {
+                        if (txtData.id == item.GetId())
+                        {
+                            this.txt = txtData;
+                            return;
+                        }
+                    }
+                }
+                else if (item is OnPageImage)
+                {
+                    foreach (ImageData imgData in pageConfig.images)
+                    {
+                        if (imgData.id == item.GetId())
+                        {
+                            this.img = imgData;
+                            return;
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -370,15 +434,37 @@ namespace WID
     {
         IOnPageItem item;
         double oldWidth, oldHeight, newWidth, newHeight;
+        private TextData? txt;
+        private ImageData? img;
 
         public override void Undo()
         {
             item.SetDimensions(oldWidth, oldHeight);
+            if (txt is not null)
+            {
+                txt.width = oldWidth;
+                txt.height = oldHeight;
+            }
+            else if (img is not null)
+            {
+                img.width = oldWidth;
+                img.height = oldHeight;
+            }
         }
 
         public override void Redo()
         {
             item.SetDimensions(newWidth, newHeight);
+            if (txt is not null)
+            {
+                txt.width = newWidth;
+                txt.height = newHeight;
+            }
+            else if (img is not null)
+            {
+                img.width = newWidth;
+                img.height = newHeight;
+            }
         }
 
         public UndoResizeOnPageElement(IOnPageItem item, double oldWidth, double oldHeight, UndoRedoSystem containingSystem) : base(containingSystem)
@@ -388,6 +474,34 @@ namespace WID
             this.oldHeight = oldHeight;
             newWidth = item.Width;
             newHeight = item.Height;
+            foreach (PageConfig pageConfig in containingSystem.notebookConfig!.pageMapping)
+            {
+                if (pageConfig.id != item.GetContainingPageId())
+                    continue;
+
+                if (item is OnPageText)
+                {
+                    foreach (TextData txtData in pageConfig.textBoxes)
+                    {
+                        if (txtData.id == item.GetId())
+                        {
+                            this.txt = txtData;
+                            return;
+                        }
+                    }
+                }
+                else if (item is OnPageImage)
+                {
+                    foreach (ImageData imgData in pageConfig.images)
+                    {
+                        if (imgData.id == item.GetId())
+                        {
+                            this.img = imgData;
+                            return;
+                        }
+                    }
+                }
+            }
         }
     }
 }

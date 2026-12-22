@@ -100,6 +100,10 @@ namespace WID
             bdImage.BorderBrush = isSelectable ? (SolidColorBrush)Application.Current.Resources["SystemControlHighlightAccentBrush"] : new SolidColorBrush(Colors.Transparent);
         }
 
+        public int GetContainingPageId() => containingPage.id;
+
+        public int GetId() => id;
+
         public NotebookPage RemoveImageFromPage()
         {
             containingPage.RemoveOnPageItemFromPage(this);

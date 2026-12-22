@@ -209,13 +209,15 @@ namespace WID
     {
         public StorageFolder notebookFolder;
         public string searchKeyword;
+        public int pageIndex;
         public int pageId;
         public RecognizedText recText;
 
-        public SearchNavigation(StorageFolder notebookFolder, string searchKeyword, int pageId, RecognizedText recText)
+        public SearchNavigation(StorageFolder notebookFolder, string searchKeyword, int pageIndex, int pageId, RecognizedText recText)
         {
             this.notebookFolder = notebookFolder;
             this.searchKeyword = searchKeyword;
+            this.pageIndex = pageIndex;
             this.pageId = pageId;
             this.recText = recText;
         }

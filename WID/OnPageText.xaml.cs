@@ -106,6 +106,10 @@ namespace WID
             bdText.BorderBrush = isSelectable ? (SolidColorBrush)Application.Current.Resources["SystemControlHighlightAccentBrush"] : new SolidColorBrush(Colors.Transparent);
         }
 
+        public int GetContainingPageId() => containingPage.id;
+
+        public int GetId() => id;
+
         public string FileName { get => "text" + (id == 0 ? "" : (" (" + id + ")")) + ".rtf"; }
 
         public bool HasBeenModified { set { this.hasBeenModifiedSinceSave = value; } }

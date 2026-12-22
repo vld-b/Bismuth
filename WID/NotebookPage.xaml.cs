@@ -47,6 +47,7 @@ namespace WID
         public int id { get; private set; }
         public bool hasBg { get => bgImg is not null; }
         public bool hasBeenModifiedSinceSave { get; set; } = false;
+        public bool isNewPage { get; set; } = false;
         public BitmapImage? bgImage { get; private set; }
         public Image? bgImg { get; private set; }
         public string inkFileName { get => "page" + (id == 0 ? "" : (" (" + id + ")")) + ".gif"; }
@@ -145,7 +146,12 @@ namespace WID
         }
         public bool hasPattern { get; set; }
 
+        public delegate Task SavePageToDisk(NotebookPage sender, EventArgs e);
+        public SavePageToDisk? savePageToDisk;
         private UIElement[]? storedElements;
+        public List<TextData>? offloadedTextBoxes;
+        public List<ImageData>? offloadedImages;
+        public DispatcherTimer? offloadTimer;
         public bool isLoaded { get; private set; } = true;
         public bool hasFinishedLoadingFromConfig = false;
 
@@ -244,6 +250,7 @@ namespace WID
                 currentPattern.TemplatePropertiesChanged -= UpdateTemplateBackgroundEvent;
             currentPattern = null;
             storedElements = null;
+            savePageToDisk = null;
 
             inkPres.UnprocessedInput.PointerPressed -= StartLasso;
             inkPres.UnprocessedInput.PointerMoved -= ContinueLasso;
@@ -271,17 +278,90 @@ namespace WID
                 storedElements[i] = Children[i];
             Children.Clear();
             isLoaded = false;
+
+            if (offloadTimer is null)
+            {
+                offloadTimer = new DispatcherTimer
+                {
+                    Interval = TimeSpan.FromSeconds(10),
+                };
+                offloadTimer.Tick += UnloadFromMemory;
+            }
+            offloadTimer.Stop();
+            offloadTimer.Start();
         }
 
         public void Load()
         {
-            if (isLoaded)
+            if (isLoaded || !hasFinishedLoadingFromConfig)
                 return;
+
+            if (offloadTimer is not null)
+            {
+                offloadTimer.Stop();
+                offloadTimer.Tick -= UnloadFromMemory;
+                offloadTimer = null;
+            }
 
             for (int i = 0; i < storedElements!.Length; ++i)
                 Children.Add(storedElements[i]);
             storedElements = null;
             isLoaded = true;
+        }
+
+        private async void UnloadFromMemory(object? sender, object e)
+        {
+            offloadTimer!.Stop();
+            offloadTimer.Tick -= UnloadFromMemory;
+            offloadTimer = null;
+
+            if (savePageToDisk is not null)
+                await savePageToDisk.Invoke(this, EventArgs.Empty);
+
+            if (hasBg)
+            {
+                Children.Remove(bgImg);
+                bgImg = null;
+                bgImage = null;
+            }
+
+            templateCanvas = null;
+            recTextCollection = new RecognizedTextCollection();
+            offloadedTextBoxes = new List<TextData>();
+            offloadedImages = new List<ImageData>();
+            foreach (UIElement opI in pageContent.Children)
+            {
+                if (opI is OnPageText txt)
+                {
+                    offloadedTextBoxes.Add(new TextData(
+                        txt.id,
+                        id,
+                        txt.Width,
+                        txt.Height,
+                        Canvas.GetTop(txt),
+                        Canvas.GetLeft(txt)
+                        ));
+                    pageContent.Children.Remove(txt);
+                }
+                else if (opI is OnPageImage img)
+                {
+                    offloadedImages.Add(new ImageData(
+                        img.id,
+                        id,
+                        img.Width,
+                        img.Height,
+                        Canvas.GetTop(img),
+                        Canvas.GetLeft(img)
+                        ));
+                    pageContent.Children.Remove(img);
+                }
+            }
+
+            undoRedoSystem.UnregisterPageFromSystem(this);
+
+            inkCanvas.InkPresenter.StrokeContainer.Clear();
+
+            hasFinishedLoadingFromConfig = false;
         }
 
         public void SetupForDrawing(InkDrawingAttributes attrs, CurrentInkingTool currentInkingTool)
