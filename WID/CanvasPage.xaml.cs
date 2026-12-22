@@ -379,6 +379,9 @@ namespace WID
 
         private async void AdjustLoadedPages(object sender, ScrollViewerViewChangedEventArgs e)
         {
+            if (!finishedLoading)
+                return;
+
             GetCurrentPage();
 
             for (int i = -10; i < 11; ++i)
