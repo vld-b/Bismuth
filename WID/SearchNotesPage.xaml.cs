@@ -252,7 +252,6 @@ namespace WID
                 currentPage = 0;
                 foreach (SearchableNotebookPage page in nb.pages)
                 {
-                    ++currentPage;
                     foreach (RecognizedText text in page.recTextCol.recText)
                     {
                         foreach (string str in searches)
@@ -271,6 +270,7 @@ namespace WID
                                 matches.Add(new NotebookSearchResult(nb.notebookFolder, Utils.GetNotebookPathFromFolder(nb.notebookFolder), currentPage, page.pageId, text));
                         }
                     }
+                    ++currentPage;
                 }
             }
 
