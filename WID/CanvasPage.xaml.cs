@@ -202,18 +202,6 @@ namespace WID
             }
         }
 
-        private void ShowFileStatus()
-        {
-            spFileInfo.Visibility = Visibility.Collapsed;
-            pbFileStatus.Visibility = Visibility.Visible;
-        }
-
-        private void HideFileStatus()
-        {
-            spFileInfo.Visibility = Visibility.Visible;
-            pbFileStatus.Visibility = Visibility.Collapsed;
-        }
-
         private async Task SaveFilePeriodically(CancellationToken cancellationToken)
         {
             while (!cancellationToken.IsCancellationRequested)
@@ -455,15 +443,14 @@ namespace WID
             pending.notebookFolder = file;
 
             tbAppTitle.Text += Utils.GetNotebookNameFromFolder(file!);
-            ShowFileStatus();
+
+            List<Task> pageLoadingTasks = new List<Task>();
 
             configFile = await file.CreateFileAsync("config.json", CreationCollisionOption.OpenIfExists);
             if ((new FileInfo(configFile.Path)).Length != 0)
             {
                 config = NotebookUpgrader.UpgradeToLastVersion((await NotebookConfig.DeserializeFile(configFile))!);
                 undoRedoSystem.notebookConfig = config;
-
-                pbFileStatus.Maximum = config!.pageMapping.Count;
 
                 for (int i = 0; i < config!.pageMapping.Count; ++i)
                 {
@@ -479,10 +466,15 @@ namespace WID
 
                 if (customNavigationNeeded)
                 {
-                    NotebookPage targetPage = await LoadPageFromDisk(searchNav!.pageIndex);
-
-                    targetPage.LayoutUpdated += ScrollToLastPage;
-                    pageToScrollTo = targetPage;
+                    pageLoadingTasks.Add(
+                    LoadPageFromDisk(searchNav!.pageIndex).ContinueWith(async (pageTask) =>
+                        {
+                            NotebookPage page = await pageTask;
+                            page.LayoutUpdated += ScrollToLastPage;
+                            pageToScrollTo = page;
+                        }
+                        )
+                    );
 
                     int startIndex = Math.Clamp(searchNav!.pageIndex - 3, 0, config.pageMapping.Count - 1);
                     int finishIndex = Math.Clamp(searchNav!.pageIndex + 3, 0, config.pageMapping.Count - 1);
@@ -490,7 +482,7 @@ namespace WID
                     {
                         if (i == searchNav!.pageIndex)
                             continue;
-                        await LoadPageFromDisk(i);
+                        pageLoadingTasks.Add(LoadPageFromDisk(i));
                     }
                 }
                 else if (config!.pageMapping.Count != 0)
@@ -499,47 +491,12 @@ namespace WID
                     int finishIndex = config!.pageMapping.Count - 1;
                     for (int i = startIndex; i <= finishIndex; ++i)
                     {
-                        await LoadPageFromDisk(i);
+                        pageLoadingTasks.Add(LoadPageFromDisk(i));
                     }
                     NotebookPage lastPage = (NotebookPage)spPageView.Children[config!.pageMapping.Count - 1];
                     lastPage.LayoutUpdated += ScrollToLastPage;
                     pageToScrollTo = lastPage;
                 }
-
-                //for (int i = config!.pageMapping.Count-1; 0 <= i; --i) // Load pages backwards because user sees last page first
-                //{
-                //    NotebookPage page = (NotebookPage)spPageView.Children[i];
-                //    await config.LoadPage(page, file!, i, svPageZoom, FocusedOnPageItem, UnfocusedOnPageItem, undoRedoSystem, pageState);
-                //    if (page.currentPattern is not null)
-                //        await page.currentPattern.drawingTask.Task;
-                //    page.Unload();
-                //    page.hasFinishedLoadingFromConfig = true;
-
-                //    if (config is null)
-                //        return;
-
-                //    if (customNavigationNeeded && page.id == searchNav!.pageId)
-                //    {
-                //        page.LayoutUpdated += ScrollToLastPage;
-                //        pageToScrollTo = page;
-                //    }
-                //    else if (i == config.pageMapping.Count - 1 && !customNavigationNeeded)
-                //    {
-                //        pageToScrollTo = page;
-                //        page.LayoutUpdated += ScrollToLastPage;
-                //        page.UpdateLayout();
-                //    }
-
-                //    undoRedoSystem.RegisterPageToSystem(page, spPageView);
-
-                //    if (this.IsLoaded)
-                //        page.SetupForDrawing(attrs, currentInkingTool);
-
-                //    else
-                //        this.Loaded += (s, e) => page.SetupForDrawing(attrs, currentInkingTool);
-
-                //    pbFileStatus.Value = config!.pageMapping.Count - i;
-                //}
             } else
             {
                 config = new NotebookConfig(
@@ -560,13 +517,14 @@ namespace WID
                     this.Loaded += async (s, e) => await AddPage();
             }
 
+            InitializeThumbnails();
+
+            foreach (Task pageTask in pageLoadingTasks)
+                await pageTask;
+
             finishedLoading = true;
 
-            HideFileStatus();
-
             undoRedoSystem.FlushStacks();
-
-            InitializeThumbnails();
         }
 
         protected override async void OnNavigatingFrom(NavigatingCancelEventArgs e)

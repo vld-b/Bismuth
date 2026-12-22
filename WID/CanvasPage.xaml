@@ -53,16 +53,6 @@
                     Visibility="Collapsed"
                     />
             </StackPanel>
-            <muxc:ProgressBar
-                x:Name="pbFileStatus"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Width="512"
-                Value="0"
-                IsIndeterminate="False"
-                ShowPaused="False"
-                ShowError="False"
-                />
         </Grid>
 
         <StackPanel
