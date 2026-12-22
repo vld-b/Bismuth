@@ -294,7 +294,7 @@ namespace WID
             foreach (NotebookPage page in spPageView.Children)
             {
                 //await config!.AddPageWhileSaving(page, file, file, false);
-                if (page.isLoaded) // Save only pages currently loaded in, other take care of themselves in Unload()
+                if (page.isLoaded || page.hasFinishedLoadingFromConfig) // Save only pages currently loaded in, others take care of themselves in Unload()
                     await config!.AddPageWhileSaving(page, file, file, false);
                 if (savingBar is not null)
                     savingBar.Value += 1.0d;
@@ -406,6 +406,9 @@ namespace WID
                             currentlyEvaluatingPage.Load();
                         else
                         {
+                            if (currentlyEvaluatingPage.isLoadingFromDisk)
+                                continue;
+
                             await config!.LoadPage(currentlyEvaluatingPage, file!, currentlyEvaluatingPageIndex, svPageZoom, FocusedOnPageItem, UnfocusedOnPageItem, undoRedoSystem, pageState);
                             currentlyEvaluatingPage.SetupForDrawing(attrs, currentInkingTool);
                             undoRedoSystem.RegisterPageToSystem(currentlyEvaluatingPage, spPageView);

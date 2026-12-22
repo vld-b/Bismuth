@@ -175,8 +175,12 @@ namespace WID
             PageState pageState
             )
         {
+            page.isLoadingFromDisk = true;
             if (page.isNewPage)
-                return page; // Return page unchanged
+            {
+                page.isLoadingFromDisk = false;
+                return page; // Return page unchanged, because a new page has nothing to load from disk
+            }
 
             PageConfig currentConfig = pageMapping[pageIndex];
 
@@ -267,6 +271,8 @@ namespace WID
                 await page.currentPattern.drawingTask.Task;
 
             await page.LoadFromFile(ink);
+
+            page.isLoadingFromDisk = false;
 
             return page;
         }

@@ -149,9 +149,8 @@ namespace WID
         public delegate Task SavePageToDisk(NotebookPage sender, EventArgs e);
         public SavePageToDisk? savePageToDisk;
         private UIElement[]? storedElements;
-        public List<TextData>? offloadedTextBoxes;
-        public List<ImageData>? offloadedImages;
         public DispatcherTimer? offloadTimer;
+        public bool isLoadingFromDisk = false, isSavingToDisk = false;
         public bool isLoaded { get; private set; } = true;
         public bool hasFinishedLoadingFromConfig = false;
 
@@ -311,6 +310,11 @@ namespace WID
 
         private async void UnloadFromMemory(object? sender, object e)
         {
+            if (isSavingToDisk || isLoadingFromDisk)
+                return;
+
+            isSavingToDisk = true;
+
             offloadTimer!.Stop();
             offloadTimer.Tick -= UnloadFromMemory;
             offloadTimer = null;
@@ -327,41 +331,14 @@ namespace WID
 
             templateCanvas = null;
             recTextCollection = new RecognizedTextCollection();
-            offloadedTextBoxes = new List<TextData>();
-            offloadedImages = new List<ImageData>();
-            foreach (UIElement opI in pageContent.Children)
-            {
-                if (opI is OnPageText txt)
-                {
-                    offloadedTextBoxes.Add(new TextData(
-                        txt.id,
-                        id,
-                        txt.Width,
-                        txt.Height,
-                        Canvas.GetTop(txt),
-                        Canvas.GetLeft(txt)
-                        ));
-                    pageContent.Children.Remove(txt);
-                }
-                else if (opI is OnPageImage img)
-                {
-                    offloadedImages.Add(new ImageData(
-                        img.id,
-                        id,
-                        img.Width,
-                        img.Height,
-                        Canvas.GetTop(img),
-                        Canvas.GetLeft(img)
-                        ));
-                    pageContent.Children.Remove(img);
-                }
-            }
 
             undoRedoSystem.UnregisterPageFromSystem(this);
 
             inkCanvas.InkPresenter.StrokeContainer.Clear();
 
             hasFinishedLoadingFromConfig = false;
+
+            isSavingToDisk = false;
         }
 
         public void SetupForDrawing(InkDrawingAttributes attrs, CurrentInkingTool currentInkingTool)
