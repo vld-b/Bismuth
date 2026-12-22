@@ -409,10 +409,7 @@ namespace WID
                             if (currentlyEvaluatingPage.isLoadingFromDisk)
                                 continue;
 
-                            await config!.LoadPage(currentlyEvaluatingPage, file!, currentlyEvaluatingPageIndex, svPageZoom, FocusedOnPageItem, UnfocusedOnPageItem, undoRedoSystem, pageState);
-                            currentlyEvaluatingPage.SetupForDrawing(attrs, currentInkingTool);
-                            undoRedoSystem.RegisterPageToSystem(currentlyEvaluatingPage, spPageView);
-                            currentlyEvaluatingPage.hasFinishedLoadingFromConfig = true;
+                            await LoadPageFromDisk(currentlyEvaluatingPageIndex);
                         }
                     }
                     else
