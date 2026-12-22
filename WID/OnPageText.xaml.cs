@@ -30,6 +30,7 @@ namespace WID
     public sealed partial class OnPageText : Grid, IOnPageItem
     {
         public int id { get; private set; }
+        public TextData txtData;
         public RichEditBox TextBox;
         private Point? mousePos;
         private NotebookPage containingPage;
@@ -38,18 +39,20 @@ namespace WID
         public bool hasBeenModifiedSinceSave { get; set; } = false;
         private bool hasLoadedFromFile = false;
         public EventHandler? TextBoxGotFocus;
+        public EventHandler<object>? TextBoxBoundsChanged;
         public EventHandler? TextBoxLostFocus;
         public ScrollViewer pageContainer { get; private set; }
 
-        public OnPageText(int id, double width, double height, double top, double left, NotebookPage containingPage, ScrollViewer pageContainer)
+        public OnPageText(int id, TextData textData, NotebookPage containingPage, ScrollViewer pageContainer)
         {
             this.InitializeComponent();
             this.id = id;
+            this.txtData = textData;
             this.TextBox = reb;
-            this.Width = width;
-            this.Height = height;
-            Canvas.SetTop(this, top);
-            Canvas.SetLeft(this, left);
+            this.Width = textData.width;
+            this.Height = textData.height;
+            Canvas.SetTop(this, textData.top);
+            Canvas.SetLeft(this, textData.left);
             this.containingPage = containingPage;
             this.pageContainer = pageContainer;
 
@@ -110,6 +113,8 @@ namespace WID
 
         public int GetId() => id;
 
+        public Rect GetItemBounds() => new Rect(Left, Top, Width, Height);
+
         public string FileName { get => "text" + (id == 0 ? "" : (" (" + id + ")")) + ".rtf"; }
 
         public bool HasBeenModified { set { this.hasBeenModifiedSinceSave = value; } }
@@ -136,7 +141,9 @@ namespace WID
                 double distanceOfLeftMargin = 0.0d;
                 bool snapToMargin = false;
 
-                if (containingPage.hasPattern && containingPage.currentPattern.margin.hasLeft)
+                TextBoxBoundsChanged?.Invoke(this, txtData);
+
+                if (containingPage.hasPattern && containingPage.currentPattern!.margin.hasLeft)
                 {
                     distanceOfLeftMargin = (double)containingPage.currentPattern.margin.left * containingPage.Width;
                     Point mousePosRelativeToMoveBtn = e.GetCurrentPoint(btMove).Position;
@@ -186,7 +193,9 @@ namespace WID
                 double distanceOfRightMargin = 0.0d;
                 bool snapToMargin = false;
 
-                if (containingPage.hasPattern && containingPage.currentPattern.margin.hasRight)
+                TextBoxBoundsChanged?.Invoke(this, txtData);
+
+                if (containingPage.hasPattern && containingPage.currentPattern!.margin.hasRight)
                 {
                     distanceOfRightMargin = (1.0d - (double)containingPage.currentPattern.margin.right) * containingPage.Width;
                     Point mousePosRelativeToResizeBtn = e.GetCurrentPoint(btResize).Position;

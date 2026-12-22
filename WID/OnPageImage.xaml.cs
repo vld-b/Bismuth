@@ -26,7 +26,7 @@ namespace WID
     public sealed partial class OnPageImage : Grid, IOnPageItem
     {
         public int id { get; private set; }
-
+        public ImageData imgData { get; private set; }
         private double widthToHeight;
         private Point? mousePos;
         private double oldX = -1d, oldY = -1d;
@@ -37,15 +37,17 @@ namespace WID
         public bool isNewImage { get; set; }
 
         public EventHandler? ImageGotFocus;
+        public EventHandler<object>? ImageBoundsChanged;
         public EventHandler? ImageLostFocus;
 
-        public OnPageImage(int id, double top, double left, WriteableBitmap imgSource, NotebookPage containingPage, ScrollViewer pageContainer, bool isNewImage)
+        public OnPageImage(int id, ImageData imgData, WriteableBitmap imgSource, NotebookPage containingPage, ScrollViewer pageContainer, bool isNewImage)
         {
             this.InitializeComponent();
 
             this.id = id;
-            Canvas.SetTop(this, top);
-            Canvas.SetLeft(this, left);
+            this.imgData = imgData;
+            Canvas.SetTop(this, imgData.top);
+            Canvas.SetLeft(this, imgData.left);
 
             this.wbmp = imgSource;
             this.img.Source = imgSource;
@@ -104,6 +106,8 @@ namespace WID
 
         public int GetId() => id;
 
+        public Rect GetItemBounds() => new Rect(Left, Top, Width, Height);
+
         public NotebookPage RemoveImageFromPage()
         {
             containingPage.RemoveOnPageItemFromPage(this);
@@ -148,6 +152,8 @@ namespace WID
                 double oldY = Top;
                 Point currentPos = e.GetCurrentPoint(containingPage).Position;
 
+                ImageBoundsChanged?.Invoke(this, imgData);
+
                 Canvas.SetTop(this, Math.Max(0, Math.Min(containingPage.Height - this.Height, Top + currentPos.Y - mousePos.Value.Y)));
                 Canvas.SetLeft(this, Math.Max(0, Math.Min(containingPage.Width - this.Width, Left + currentPos.X - mousePos.Value.X)));
 
@@ -184,6 +190,8 @@ namespace WID
             {
                 double oldHeight = this.Height;
                 Point currentPos = e.GetCurrentPoint(containingPage).Position;
+
+                ImageBoundsChanged?.Invoke(this, imgData);
 
                 double newHeight = this.Height + currentPos.Y - mousePos.Value.Y;
                 double newWidth = newHeight * widthToHeight;

@@ -170,6 +170,7 @@ namespace WID
             int pageIndex,
             ScrollViewer scrollViewer,
             EventHandler focusedOnPageItem,
+            EventHandler<object> onPageItemBoundsChanged,
             EventHandler unfocusedOnPageItem,
             UndoRedoSystem undoRedoSystem,
             PageState pageState
@@ -220,10 +221,7 @@ namespace WID
 
                 OnPageText txt = new OnPageText(
                     textData.id,
-                    textData.width,
-                    textData.height,
-                    textData.top,
-                    textData.left,
+                    textData,
                     page,
                     scrollViewer
                     );
@@ -235,6 +233,7 @@ namespace WID
                 }
                 page.AddOnPageItemToPage(txt);
                 txt.TextBoxGotFocus += focusedOnPageItem;
+                txt.TextBoxBoundsChanged += onPageItemBoundsChanged;
                 txt.TextBoxLostFocus += unfocusedOnPageItem;
             }
 
@@ -253,8 +252,7 @@ namespace WID
 
                 OnPageImage img = new OnPageImage(
                     imgData.id,
-                    imgData.top,
-                    imgData.left,
+                    imgData,
                     wbmp,
                     page,
                     scrollViewer,
@@ -264,6 +262,7 @@ namespace WID
                 img.Height = imgData.height;
                 page.AddOnPageItemToPage(img);
                 img.ImageGotFocus += focusedOnPageItem;
+                img.ImageBoundsChanged += onPageItemBoundsChanged;
                 img.ImageLostFocus += unfocusedOnPageItem;
             }
 

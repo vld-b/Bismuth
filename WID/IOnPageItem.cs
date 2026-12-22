@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
+using Windows.Foundation;
 
 namespace WID
 {
@@ -20,5 +21,6 @@ namespace WID
         public void SetIsSelectable(bool isSelectable);
         public int GetContainingPageId();
         public int GetId();
+        public Rect GetItemBounds();
     }
 }

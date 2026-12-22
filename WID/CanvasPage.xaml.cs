@@ -421,7 +421,7 @@ namespace WID
         private async Task<NotebookPage> LoadPageFromDisk(int pageIndex)
         {
             NotebookPage page = (NotebookPage)spPageView.Children[pageIndex];
-            await config!.LoadPage(page, file!, pageIndex, svPageZoom, FocusedOnPageItem, UnfocusedOnPageItem, undoRedoSystem, pageState);
+            await config!.LoadPage(page, file!, pageIndex, svPageZoom, FocusedOnPageItem, ChangedOnPageItemBounds, UnfocusedOnPageItem, undoRedoSystem, pageState);
             undoRedoSystem.RegisterPageToSystem(page, spPageView);
             page.hasFinishedLoadingFromConfig = true;
             page.SetupForDrawing(attrs, currentInkingTool);
@@ -907,12 +907,10 @@ namespace WID
 
                 foreach (TextData text in currentPage.textBoxes)
                 {
+                    TextData textData = new TextData(config!.GetNewTextID(), page.id, text.width, text.height, text.top, text.left);
                     OnPageText onPageText = new OnPageText(
-                        config!.GetNewTextID(),
-                        text.width,
-                        text.height,
-                        text.top,
-                        text.left,
+                        textData.id,
+                        textData,
                         page,
                         svPageZoom
                         );
@@ -957,10 +955,10 @@ namespace WID
                     await wbmp.SetSourceAsync(memStream);
                     memStream.Seek(0);
 
+                    ImageData imgDat = new ImageData(config!.GetNewImageID(), page.id, image.width, image.height, image.top, image.left);
                     OnPageImage onPageImage = new OnPageImage(
                         config!.GetNewImageID(),
-                        image.top,
-                        image.left,
+                        imgDat,
                         wbmp,
                         page,
                         svPageZoom,
@@ -1179,12 +1177,15 @@ namespace WID
             if (currentPage is null)
                 return;
 
-            OnPageText txt = new OnPageText(
+            TextData txtData = new TextData(
                 config!.GetNewTextID(),
-                500d,
-                500d,
-                Math.Min(pageOffset, currentPage!.Height - 500d), 
-                (currentPage.Width - 500d) * .5d,
+                currentPage!.id,
+                500.0d, 500.0d,
+                Math.Min(pageOffset, currentPage!.Height - 500d), (currentPage.Width - 500d) * .5d
+                );
+            OnPageText txt = new OnPageText(
+                txtData.id,
+                txtData,
                 currentPage,
                 svPageZoom
                 );
@@ -1192,7 +1193,7 @@ namespace WID
             {
                 if (pageConfig.id == currentPage.id)
                 {
-                    pageConfig.textBoxes.Add(new TextData(txt.id, currentPage.id, txt.Width, txt.Height, txt.Top, txt.Left));
+                    pageConfig.textBoxes.Add(txtData);
                     break;
                 }
             }
@@ -1282,6 +1283,29 @@ namespace WID
             {
                 ppImageTools.Opacity = 0d;
                 ppImageTools.IsHitTestVisible = false;
+            }
+        }
+
+        private void ChangedOnPageItemBounds(object? sender, object e)
+        {
+            if (sender is null)
+                return;
+
+            IOnPageItem itm = (IOnPageItem)sender!;
+            Rect bounds = itm.GetItemBounds();
+            if (e is ImageData imgDat)
+            {
+                imgDat.top = bounds.Top;
+                imgDat.left = bounds.Left;
+                imgDat.width = bounds.Width;
+                imgDat.height = bounds.Height;
+            }
+            else if (e is TextData txtDat)
+            {
+                txtDat.top = bounds.Top;
+                txtDat.left = bounds.Left;
+                txtDat.width = bounds.Width;
+                txtDat.height = bounds.Height;
             }
         }
 
@@ -1648,23 +1672,26 @@ namespace WID
 
         private void AddImageToPage(WriteableBitmap wbmp, double pageOffset)
         {
+            ImageData imgDat = new ImageData(config!.GetNewImageID(), currentPage!.id, 0.0d, 0.0d, Math.Min(pageOffset, currentPage!.Height - 500d), 0.0d);
+            foreach (PageConfig pageConfig in config!.pageMapping)
+            {
+                if (pageConfig.id == currentPage!.id)
+                {
+                    pageConfig.images.Add(imgDat);
+                    break;
+                }
+            }
             OnPageImage opI = new OnPageImage(
-                config!.GetNewImageID(),
-                Math.Min(pageOffset, currentPage!.Height - 500d),
-                0.0d,
+                imgDat.id,
+                imgDat,
                 wbmp,
                 currentPage!,
                 svPageZoom,
                 true
                 );
-            foreach (PageConfig pageConfig in config.pageMapping)
-            {
-                if (pageConfig.id == currentPage!.id)
-                {
-                    pageConfig.images.Add(new ImageData(config.GetNewImageID(), currentPage!.id, opI.Width, opI.Height, opI.Top, opI.Left));
-                    break;
-                }
-            }
+            imgDat.width = opI.Width;
+            imgDat.height = opI.Height;
+
             currentPage.AddOnPageItemToPage(opI);
             opI.ImageGotFocus += FocusedOnPageItem;
             opI.ImageLostFocus += UnfocusedOnPageItem;
@@ -1675,6 +1702,7 @@ namespace WID
             ChangeCurrentInkingTool(btObjectTool, new RoutedEventArgs());
             opI.SetIsSelectable(true);
         }
+
 
         private async void ExportCurrentPageAsImage(object sender, RoutedEventArgs e)
         {
