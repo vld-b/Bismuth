@@ -72,6 +72,7 @@ namespace WID
         private NotebookConfig? config;
 
         private bool finishedLoading = false;
+        private bool configFileNeedsSaving = false;
 
         private UndoRedoSystem undoRedoSystem = new UndoRedoSystem();
 
@@ -288,10 +289,11 @@ namespace WID
                     savingBar.Value += 1.0d;
             }
 
-            configFile = await file.CreateFileAsync("config.json", CreationCollisionOption.ReplaceExisting);
-            await config!.SerializeToFile(configFile);
-            if ((new FileInfo(configFile.Path)).Length == 0)
-                Debugger.Break();
+            if (configFileNeedsSaving)
+            {
+                configFile = await file.CreateFileAsync("config.json", CreationCollisionOption.ReplaceExisting);
+                await config!.SerializeToFile(configFile);
+            }
 
             if (rebuildSearchIndex)
             {
@@ -537,6 +539,7 @@ namespace WID
                 await pageTask;
 
             finishedLoading = true;
+            configFileNeedsSaving = false;
 
             undoRedoSystem.FlushStacks();
         }
@@ -600,6 +603,8 @@ namespace WID
             };
             page.StartBringIntoView(options);
 
+            configFileNeedsSaving = true;
+
             ResumePeriodicSave();
         }
 
@@ -647,6 +652,8 @@ namespace WID
 
             config.pageMapping.Add(newConfig);
 
+            configFileNeedsSaving = true;
+
             ResumePeriodicSave();
         }
 
@@ -688,6 +695,8 @@ namespace WID
                 HorizontalAlignmentRatio = .5d,
             };
             page.StartBringIntoView(options);
+
+            configFileNeedsSaving = true;
 
             ResumePeriodicSave();
         }
@@ -771,6 +780,8 @@ namespace WID
             };
             spPageView.Children.Last().StartBringIntoView(options);
             popup.Hide();
+
+            configFileNeedsSaving = true;
 
             ResumePeriodicSave();
         }
@@ -1094,6 +1105,8 @@ namespace WID
 
             config!.DeletePageWithId(args.id); // Takes care of deleting text and image ids as well
 
+            configFileNeedsSaving = true;
+
             pending.AddPendingDeletions("page" + (args.id == 0 ? "" : (" (" + args.id + ")")) + ".gif");
             pending.AddPendingDeletions("bg" + (args.id == 0 ? "" : (" (" + args.id + ")")) + ".png");
             pending.AddPendingDeletions("recText" + (args.id == 0 ? "" : (" (" + args.id + ")")) + ".json");
@@ -1176,6 +1189,8 @@ namespace WID
             undoRedoSystem.AddToUndoStack(new UndoAddOnPageElement(currentPage!, txt, undoRedoSystem));
             txt.TextBoxGotFocus += FocusedOnPageItem;
             txt.TextBoxLostFocus += UnfocusedOnPageItem;
+
+            configFileNeedsSaving = true;
 
             ChangeCurrentInkingTool(btObjectTool, new RoutedEventArgs());
             txt.SetIsSelectable(true);
@@ -1280,6 +1295,8 @@ namespace WID
                 txtDat.width = bounds.Width;
                 txtDat.height = bounds.Height;
             }
+
+            configFileNeedsSaving = true;
         }
 
         private void OnPageTextHasChanged()
@@ -1434,6 +1451,7 @@ namespace WID
             pending.RemovePendingCreations(textBoxFileName);
             pending.AddPendingDeletions(textBoxFileName);
             lastEditedText = null;
+            configFileNeedsSaving = true;
             ppTextTools.IsHitTestVisible = false;
             ppTextTools.Opacity = 0d;
         }
@@ -1447,6 +1465,7 @@ namespace WID
             pending.RemovePendingCreations(imgFileName);
             pending.AddPendingDeletions(imgFileName);
             lastEditedImage = null;
+            configFileNeedsSaving = true;
             ppImageTools.IsHitTestVisible = false;
             ppImageTools.Opacity = 0d;
         }
@@ -1671,6 +1690,8 @@ namespace WID
             pending.AddPendingCreations(opI.FileName);
             pending.RemovePendingDeletions(opI.FileName);
             undoRedoSystem.AddToUndoStack(new UndoAddOnPageElement(currentPage!, opI, undoRedoSystem));
+
+            configFileNeedsSaving = true;
 
             ChangeCurrentInkingTool(btObjectTool, new RoutedEventArgs());
             opI.SetIsSelectable(true);
